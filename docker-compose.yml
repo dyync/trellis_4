@@ -1,0 +1,67 @@
+services:
+  redis:
+    image: redis:latest
+    container_name: container_redis
+    ports:
+      - "6379:6379"
+    networks:
+      - sys_net
+    volumes:
+      - /redis:/redis
+    restart: unless-stopped
+  
+  trellis:
+    build:
+      context: ./trellis
+    ports:
+      - "1377:1377"
+    networks:
+      - sys_net
+    container_name: container_trellis
+    environment:
+      - TRELLIS_IP=0.0.0.0
+      - TRELLIS_PORT=1377
+      - REDIS_PORT=6379
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - ./trellis:/usr/src/app
+      - ./utils:/usr/src/app/utils    
+      - ../logs:/usr/src/app/logs
+      - /models:/models
+      - /tmp:/tmp
+    runtime: nvidia
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "7860:7860"
+    networks:
+      - sys_net
+    container_name: container_frontend
+    environment:
+      - FRONTEND_IP=0.0.0.0
+      - FRONTEND_PORT=7860
+      - TRELLIS_PORT=1377
+    volumes:
+      - ./frontend:/usr/src/app
+      - ./trellis:/usr/src/app/trellis
+      - ./video:/usr/src/app/video
+      - ./utils:/usr/src/app/utils   
+      - ./data:/usr/src/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../logs:/usr/src/app/logs
+      - /models:/models
+      - /tmp:/tmp
+    runtime: nvidia
+    restart: unless-stopped  
+
+networks:
+  sys_net:
+    name: sys_net
+    driver: bridge
